@@ -82,6 +82,19 @@ button.assistant-launch .report-launch-icon{width:54px;height:48px;display:block
 .logout{min-height:38px;padding:9px 12px;border-radius:5px}
 @media(max-width:1050px){.content{padding:22px 20px 80px}header{padding-inline:20px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.decision-grid{grid-template-columns:1fr}.content th,.content td{padding:10px 12px}}
 @media(max-width:600px){.content{padding:16px 12px 76px}.cards{gap:10px}.card,.panel{padding:14px}.toolbar,.clean-log-filters{gap:8px}.clean-log-filters label{flex-wrap:wrap}.content h1{font-size:25px}.drawer{padding:14px}button.assistant-launch{right:12px;bottom:12px}}
+
+.request-timeline{margin-top:16px}
+.timeline-details{margin:0 0 14px;padding:9px 12px;min-height:38px;border:1px solid #e8d9cb;border-radius:8px;color:#513742;font-size:13px;overflow-wrap:anywhere}
+.timeline-scroll{overflow-x:auto;padding:6px 2px 2px}
+.timeline-chart{display:grid;grid-template-columns:minmax(68px,max-content) minmax(0,1fr);column-gap:10px;row-gap:8px}
+.timeline-scale{position:relative;height:180px;white-space:nowrap;font-size:11px;color:#63525b;text-align:right}
+.timeline-scale span{position:absolute;right:0;transform:translateY(50%)}
+.timeline-bars{height:180px;display:grid;gap:3px;align-items:stretch;background:repeating-linear-gradient(to top,#e8d9cb 0 1px,transparent 1px 25%);border-top:1px solid #e8d9cb}
+.timeline-check{display:flex;align-items:flex-end;justify-content:center;min-width:0;padding:0 1px;border:0;border-radius:3px;background:transparent;cursor:pointer}
+.timeline-check:hover,.timeline-check:focus-visible{background:#f6ecf0;outline:2px solid #810b38;outline-offset:-2px}
+.timeline-bar{display:block;width:100%;max-width:28px;min-height:3px;border-radius:4px 4px 0 0;background:#810b38;pointer-events:none}
+.timeline-check.failed .timeline-bar{background:#d14e5d}
+.timeline-time{grid-column:2;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:#63525b;font-size:11px}
 </style></head><body><aside><div class="logo brand-logo"><svg viewBox="0 0 36 36" width="30" height="30" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18H27M18 9V27"/><path d="M9 18L18 9 27 18 18 27Z"/><circle cx="18" cy="18" r="3" fill="currentColor" stroke="none"/><circle cx="18" cy="6" r="3"/><circle cx="30" cy="18" r="3"/><circle cx="18" cy="30" r="3"/><circle cx="6" cy="18" r="3"/></g></svg><span>APIREVIA</span></div><div class="section">WORKSPACE</div><div id="nav" style="display:contents"></div><div class="foot"><button class="logout" onclick="logoutDemo()">↪ &nbsp; Log out</button></div></aside><main><header><div class="muted">Workspace / <strong id="crumb">Overview</strong></div><div><span id="navFailure" class="nav-failure" role="status"></span><button id="navNotifications" class="nav-notifications" aria-label="Notifications" aria-expanded="false" onclick="toggleNotifications()"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="assistantUnread" hidden>0</span></button> &nbsp; <strong>Admin</strong></div></header><section id="notificationPanel" hidden aria-label="Notifications"><div class="notification-heading"><b>Notifications</b><button class="btn" onclick="toggleNotifications(false)">Close</button></div><div id="notificationItems"></div></section><div class="content" id="content"></div></main><div class="drawer hide" id="drawer"></div><div id="toast" class="hide"></div><dialog id="apiMapModal" aria-labelledby="apiMapTitle"><div class="map-heading"><h2 id="apiMapTitle">API Integration Map</h2><button class="map-x" aria-label="Close" onclick="this.closest('dialog').close()">×</button></div><div class="map-content"></div><div class="map-footer"><button class="map-close" onclick="this.closest('dialog').close()">Close</button></div></dialog><script>
 const data=[
  ['Posts','/posts/1'], ['Users','/users/1'], ['Todos','/todos/1']
@@ -102,6 +115,43 @@ case 'Settings':h=head('Workspace settings','Configure the private deployment.')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let seq=0, logs=[], traffic=[], lastScan=0, auto=true, chosen='', testResult=null;
 data.forEach((r,i)=>{r.uid='api'+(++seq);r.parent='';r.condition='Always';r.mapping='';});
+const workspaceKey='apirevia.workspace.v1';
+let storageWarningShown=false;
+function saveWorkspace(){
+ try{
+  const apis=data.map(r=>{
+   const {uid,url,parent,condition,mapping}=r;
+   const config={...r.config,authValues:{}};
+   if(config.headers)config.headers=config.headers.filter(({key})=>!/^\s*(authorization|proxy-authorization|cookie|x-api-key|api-key)\s*$/i.test(key));
+   return {row:[...r],uid,url,parent,condition,mapping,config};
+  });
+  localStorage.setItem(workspaceKey,JSON.stringify({apis,seq,logs,traffic,lastScan,auto}));
+ }catch{
+  if(!storageWarningShown){
+   storageWarningShown=true;
+   toast('Local storage is unavailable or full. Recent changes may be lost after reload.');
+  }
+ }
+}
+function restoreWorkspace(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(workspaceKey));
+  if(!saved||!Array.isArray(saved.apis))return;
+  const restored=saved.apis.map(({row,...metadata})=>{
+   if(!Array.isArray(row)||!/^api[1-9]\d*$/.test(metadata.uid)||typeof metadata.url!=='string')throw new Error('Invalid saved API');
+   return Object.assign(row,metadata);
+  });
+  data.splice(0,data.length,...restored);
+  seq=Math.max(seq,Number(saved.seq)||0,...data.map(r=>Number(r.uid.slice(3))));
+  logs=Array.isArray(saved.logs)?saved.logs.slice(0,500):[];
+  traffic=Array.isArray(saved.traffic)?saved.traffic.slice(0,500):[];
+  lastScan=Number(saved.lastScan)||0;
+  auto=saved.auto!==false;
+ }catch{
+  // Use the bundled public APIs when local data cannot be read.
+ }
+}
+
 
 
 function inventory(rows=data){return `<table><thead><tr><th>API name</th><th>System</th><th>Endpoint</th><th>Depends on</th><th>Actions</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td class="endpoint">${esc(r.url)}</td><td>${esc(data.find(x=>x.uid===r.parent)?.[0]||'Independent')}</td><td><div class="actions">${btn('Edit',`editAPI('${r.uid}')`)}${btn('Remove',`removeAPI('${r.uid}')`)}${btn('Link API',`editAPI('', '${r.uid}')`)}</div></td></tr>`).join('')}</tbody></table>`}
@@ -110,7 +160,7 @@ function editAPI(id='',parent=''){let r=data.find(x=>x.uid===id);$('drawer').inn
 function saveForm(id){let name=$('fName').value.trim(),url=$('fUrl').value.trim(),parent=$('fParent').value;if(!name||!/^https?:\/\//i.test(url)){toast('Enter a name and HTTP(S) endpoint');return}let seen=new Set([id]);for(let x=parent;x;){if(seen.has(x)){toast('Circular dependency is not allowed');return}seen.add(x);x=data.find(r=>r.uid===x)?.parent}let r=data.find(x=>x.uid===id);if(!r){r=[];r.uid='api'+(++seq);data.push(r)}let mock=$('fMock').value;Object.assign(r,{0:name,1:$('fSys').value,2:$('fCamp').value,3:$('fMethod').value,4:mock==='error'?'Failed':'Healthy',5:mock==='error'?'401':'200',6:'—',url,parent,condition:$('fCond').value||'Always',mapping:$('fMap').value,mock:mock==='false'?false:mock==='error'?'error':true});log('CONFIG',r,'API configuration saved');go('API Inventory');toast('API saved')}
 function removeAPI(id){let r=data.find(x=>x.uid===id);if(!r||!confirm('Remove '+r[0]+'? Dependent APIs will become independent.'))return;data.splice(data.indexOf(r),1);data.forEach(x=>{if(x.parent===id)x.parent=''});log('CONFIG',r,'API removed');render();toast('API removed')}
 function graph(){function node(r,depth=0){return `<div class="flowbranch"><div class="flowcard"><b>${esc(r[0])}</b><small>${esc(r[3])}</small></div>${data.filter(x=>x.parent===r.uid).map(x=>`<div class="flowedge">↓ <b>${esc(x.condition)}</b><small>${esc(x.mapping)}</small></div>${node(x,depth+1)}`).join('')}${r[0]==='Identity validation'?'<div class="flowedge red">↘ valid == false → Stop / no customer data</div>':''}</div>`}return `<div class="workflow">${data.filter(r=>!r.parent).map(r=>node(r)).join('')||'No APIs configured'}</div>`}
-function log(type,r,msg){const now=new Date();logs.unshift({timestamp:now.getTime(),time:now.toLocaleTimeString(),date:localLogDate(now),type,name:r?.[0]||'All APIs',msg});logs=logs.slice(0,500)}
+function log(type,r,msg){const now=new Date();logs.unshift({timestamp:now.getTime(),time:now.toLocaleTimeString(),date:localLogDate(now),type,name:r?.[0]||'All APIs',msg});logs=logs.slice(0,500);saveWorkspace()}
 const canMonitor=r=>['GET','HEAD'].includes(r[3])&&r.config?.enabled!==false;
 const inFlight=new Set();
 const httpFailed=code=>Number(code)<200||Number(code)>=400;
@@ -158,12 +208,12 @@ async function requestAPI(config){
 function recordCheck(r,result,source){
  const t={...result,id:r.uid,name:r[0],method:r[3],time:new Date().toLocaleTimeString()};
  traffic=[{...t,body:undefined,headers:undefined},...traffic].slice(0,500);
- log(httpFailed(t.code)?'ERROR':'INFO',r,source+' · '+resultStatus(t)+' · '+t.ms+' ms');
  if(data.includes(r)){
   r[4]=httpFailed(t.code)?'Failed':'Healthy';
   r[5]=t.code||'—';
   r[6]=t.ms+' ms';
  }
+ log(httpFailed(t.code)?'ERROR':'INFO',r,source+' · '+resultStatus(t)+' · '+t.ms+' ms');
  return t;
 }
 async function checkRegistered(r,source){
@@ -172,7 +222,7 @@ async function checkRegistered(r,source){
 }
 
 function updateClock(){let el=$('scanClock');let times=data.filter(canMonitor).map(r=>(due.get(r.uid)||0)+Number(r.config?.interval||10)*1000);if(el)el.textContent=auto?(times.length?`Next check in ${Math.max(0,Math.ceil((Math.min(...times)-Date.now())/1000))}s`:'No enabled APIs'):'Automatic checks paused'}
-function controls(){return `<div class="scanbar"><span class="pill">${auto?'● Automatic checks on':'Paused'}</span><span id="scanClock" class="muted"></span>${btn('Scan all now','scan()',true)}${btn(auto?'Pause':'Resume','auto=!auto;if(auto)scan();render()')}</div>`}
+function controls(){return `<div class="scanbar"><span class="pill">${auto?'● Automatic checks on':'Paused'}</span><span id="scanClock" class="muted"></span>${btn('Scan all now','scan()',true)}${btn(auto?'Pause':'Resume','auto=!auto;saveWorkspace();if(auto)scan();render()')}</div>`}
 function plot(title,desc,series,unit,max,labels){let W=650,H=235,L=57,R=20,T=15,B=39;let ww=W-L-R,hh=H-T-B;return panel(title,`<p class="muted">${desc}</p><svg viewBox="0 0 ${W} ${H}" class="clearplot" role="img" aria-label="${title}">${Array.from({length:5},(_,i)=>{let y=T+hh*i/4;return `<path d="M${L} ${y}H${W-R}" stroke="#E8D9CB"/><text x="${L-9}" y="${y+4}" text-anchor="end">${Math.round(max*(1-i/4))}${unit}</text>`}).join('')}${labels.map((v,i)=>`<text x="${L+ww*i/(labels.length-1)}" y="${H-13}" text-anchor="middle">${v}</text>`).join('')}${series.map((a,j)=>`<polyline fill="none" stroke="${a.c}" stroke-width="3" stroke-linejoin="round" points="${a.v.map((v,i)=>`${L+ww*i/(a.v.length-1)},${T+hh*(1-v/max)}`).join(' ')}"/>${a.v.map((v,i)=>`<circle cx="${L+ww*i/(a.v.length-1)}" cy="${T+hh*(1-v/max)}" r="3" fill="${a.c}"><title>${a.n}: ${v}${unit}</title></circle>`).join('')}`).join('')}</svg><div class="legend">${series.map(a=>`<span><i style="background:${a.c}"></i>${a.n}</span>`).join('')}</div>`)}
 const labs=['00:00','04:00','08:00','12:00','16:00','20:00','24:00'];
 function liveTable(rows){return `<table><thead><tr><th>Time</th><th>API</th><th>Method</th><th>HTTP</th><th>Duration</th><th>Source</th></tr></thead><tbody>${rows.map(t=>`<tr><td>${t.time}</td><td>${esc(t.name)}</td><td>${t.method}</td><td>${status(httpFailed(t.code)?'Failed':'Healthy')} ${t.code}</td><td>${t.ms} ms</td><td>Synthetic demo</td></tr>`).join('')}</tbody></table>`}
@@ -196,7 +246,26 @@ async function runTest(chain){
  render();
 }
 function testAnalysis(){let failed=testResult?.find(t=>httpFailed(t.code));$('diagnosis').innerHTML=failed?`<b>Likely authentication or upstream failure</b><p>${esc(failed.name)} returned HTTP ${failed.code}. Compare the last successful check and verify credentials / provider availability. HTTP status alone does not prove token expiry.</p>`:testResult?.some(t=>t.code==='SKIP')?'<b>Conditional branch skipped</b><p>Check the parent response and configured condition. No downstream request was executed for the skipped branch.</p>':'<b>No HTTP failure in this test.</b><p>Validate required response fields and business rules before concluding the integration is healthy.</p>';log('DIAGNOSTIC',null,'Scripted analysis generated')}
-const oldRender=render;render=function(){let h='';if(current==='Overview'){let bad=data.filter(r=>r[4]==='Failed').length;h=head('Integration overview','Understand request volume, reliability and response speed at a glance.')+controls()+`<div class="cards">${metric('Registered APIs',data.length,'')}${metric('Healthy APIs',data.length-bad,'','green')}${metric('Failing APIs',bad,'Requires investigation','red')}${metric('Last scan',lastScan?new Date(lastScan).toLocaleTimeString():'—','')}</div>`+plot('Request performance · 24h','Hourly trend sample: successful and failed requests. A rise in failures indicates service disruption.',[{n:'Successful requests',c:'#810B38',v:[220,180,430,720,610,540,280]},{n:'Failed requests',c:'#d14e5d',v:[12,8,22,95,47,25,14]}],'',800,labs)+`<div class="equalgrid">${plot('Success rate · 24h','Percentage of requests completed successfully. Higher is better.',[{n:'Success rate',c:'#810B38',v:[95,96,95,88,93,96,95]}],'%',100,labs)}${plot('Response time · 24h','Median and P95 latency. Higher values mean slower service.',[{n:'Median',c:'#810B38',v:[180,170,230,400,300,220,190]},{n:'P95',c:'#ca8634',v:[350,310,450,950,700,430,360]}],' ms',1000,labs)}</div>`+note('24-hour charts use illustrative historical data; automatic checks below are simulated separately.');}else if(current==='API Inventory'){h=head('API inventory','Configure, test and manage API requests.',btn('+ Add API',"editAPI()",true))+panel('Registered APIs',`<div class="toolbar"><input id="search" placeholder="Search APIs…" oninput="filter()"></div><div id="apiTable" class="scrolltable">${inventory()}</div>`)}else if(current==='Integration Map'){h=head('Integration map','Manage API relationships and conditional execution.',btn('+ Link APIs','linkAPI()',true))+panel('API workflows',graph())}else if(current==='Live Traffic'){let filtered=traffic.filter(t=>!trafficSelection||t.id===trafficSelection);let recent=filtered.slice(0,40).reverse();let count=recent.length;h=head('Live traffic','')+controls()+trafficPicker()+trafficAttention()+`<div class="cards">${metric('Recent checks',count,'Latest 40 requests')}${metric('Successful',recent.filter(t=>!httpFailed(t.code)).length,'HTTP 2xx','green')}${metric('Failed',recent.filter(t=>httpFailed(t.code)).length,'HTTP errors','red')}${metric('Average response',count?Math.round(recent.reduce((s,t)=>s+t.ms,0)/count)+' ms':'—','Latest checks')}</div>`+panel('Request timeline · latest checks',`<p class="muted">Each bar is one check. Height = duration (ms); red = failed, burgundy = successful.</p><div class="trafficplot"><div class="axis">300 ms<br><br>150 ms<br><br>0 ms</div><div class="trafficbars">${recent.map(t=>`<div style="height:${t.ms/300*100}%;background:${httpFailed(t.code)?'#d14e5d':'#810B38'}" title="${esc(t.name)} · ${esc(t.time)} · ${t.ms} ms · HTTP ${t.code}" role="button" tabindex="0" onclick="trafficSelection='${esc(t.id)}';render()" onkeydown="if(event.key==='Enter'){trafficSelection='${esc(t.id)}';render()}"></div>`).join('')}</div></div><div class="legend"><span><i style="background:#810B38"></i>Success</span><span><i style="background:#d14e5d"></i>Failure</span></div>`)+panel('Latest requests',liveTable(filtered.slice(0,25))) }else if(current==='API Testing'){h=head('API testing & AI diagnostics','Test individual APIs or linked workflows, then investigate the results.')+panel('Request builder',`<div class="toolbar"><select id="testApi">${data.map(r=>`<option value="${r.uid}" ${r.uid===chosen?'selected':''}>${esc(r[0])}</option>`).join('')}</select>${btn('Test API','runTest(false)',true)}${btn('Run linked workflow','runTest(true)')}</div>`)+`<div class="equalgrid">${panel('Test results',testResult?`<div class="code">${testResult.map(t=>`${esc(t.name)} · ${t.code==='SKIP'?'SKIPPED':`HTTP ${t.code} · ${t.ms} ms`}<br>${t.code==='SKIP'?'':esc(JSON.stringify({valid:t.valid}))}`).join('<br><br>')}</div>`:'No test executed.')}${panel('AI diagnostics',`<div id="diagnosis">Run a test to generate evidence-based demo analysis.</div><p>${btn('Analyze result','testAnalysis()',true)}</p><p class="muted">Scripted diagnostic prototype; no AI model connected.</p>`)}</div>`+panel('Workflow map',graph())+note('Only Always, valid == true and valid == false conditions are evaluated in this prototype. Other conditions are skipped. Data mapping is visual only.')}else if(current==='Logs'){h=head('Logs','',btn('Clear logs',"if(confirm('Clear logs?')){logs=[];render()}") )+controls()+panel('Activity log',`${logFilters()}<div id="logRows" class="scrolltable">${logTable(filteredLogs())}</div>`)}else{return oldRender()}$('content').innerHTML=h;updateClock()};
+function requestTimeline(checks){
+ if(!checks.length)return '<p class="muted request-timeline">No checks recorded for this view yet.</p>';
+ const peak=Math.max(40,...checks.map(check=>check.ms));
+ const magnitude=10**Math.floor(Math.log10(peak/4));
+ const step=[1,2,2.5,5,10].find(value=>value*magnitude>=peak/4)*magnitude;
+ const ceiling=step*4;
+ const describe=t=>[t.name,t.time,t.ms+' ms',resultStatus(t)].join(' · ');
+ const latest=checks.at(-1);
+ const bars=checks.map(t=>{
+  const label=esc(describe(t));
+  return `<button type="button" class="timeline-check ${httpFailed(t.code)?'failed':''}" aria-label="${label}" title="${label}" data-api="${esc(t.id||'')}" onfocus="showTimelineCheck(this)" onmouseenter="showTimelineCheck(this)" onclick="if(this.dataset.api)decisionTraffic(encodeURIComponent(this.dataset.api))"><span class="timeline-bar" style="height:${t.ms/ceiling*100}%"></span></button>`;
+ }).join('');
+ const ticks=Array.from({length:5},(_,i)=>`<span style="bottom:${i*25}%">${(step*i).toLocaleString()} ms</span>`).join('');
+ const times=checks.length>1?`<span>First · ${esc(checks[0].time)}</span>`:'';
+ return `<div class="request-timeline"><p class="timeline-details" id="timelineCheckDetails" role="status">${esc(describe(latest))}</p><div class="timeline-scroll"><div class="timeline-chart" style="min-width:${80+checks.length*10}px"><div class="timeline-scale">${ticks}</div><div class="timeline-bars" style="grid-template-columns:repeat(${checks.length},minmax(0,1fr))">${bars}</div><div class="timeline-time">${times}<span>Latest · ${esc(latest.time)}</span></div></div></div><div class="legend"><span><i style="background:#810b38"></i>Successful</span><span><i style="background:#d14e5d"></i>Failed</span></div></div>`;
+}
+function showTimelineCheck(button){
+ $('timelineCheckDetails').textContent=button.getAttribute('aria-label');
+}
+const oldRender=render;render=function(){let h='';if(current==='Overview'){let bad=data.filter(r=>r[4]==='Failed').length;h=head('Integration overview','Understand request volume, reliability and response speed at a glance.')+controls()+`<div class="cards">${metric('Registered APIs',data.length,'')}${metric('Healthy APIs',data.length-bad,'','green')}${metric('Failing APIs',bad,'Requires investigation','red')}${metric('Last scan',lastScan?new Date(lastScan).toLocaleTimeString():'—','')}</div>`+plot('Request performance · 24h','Hourly trend sample: successful and failed requests. A rise in failures indicates service disruption.',[{n:'Successful requests',c:'#810B38',v:[220,180,430,720,610,540,280]},{n:'Failed requests',c:'#d14e5d',v:[12,8,22,95,47,25,14]}],'',800,labs)+`<div class="equalgrid">${plot('Success rate · 24h','Percentage of requests completed successfully. Higher is better.',[{n:'Success rate',c:'#810B38',v:[95,96,95,88,93,96,95]}],'%',100,labs)}${plot('Response time · 24h','Median and P95 latency. Higher values mean slower service.',[{n:'Median',c:'#810B38',v:[180,170,230,400,300,220,190]},{n:'P95',c:'#ca8634',v:[350,310,450,950,700,430,360]}],' ms',1000,labs)}</div>`+note('24-hour charts use illustrative historical data; automatic checks below are simulated separately.');}else if(current==='API Inventory'){h=head('API inventory','Configure, test and manage API requests.',btn('+ Add API',"editAPI()",true))+panel('Registered APIs',`<div class="toolbar"><input id="search" placeholder="Search APIs…" oninput="filter()"></div><div id="apiTable" class="scrolltable">${inventory()}</div>`)}else if(current==='Integration Map'){h=head('Integration map','Manage API relationships and conditional execution.',btn('+ Link APIs','linkAPI()',true))+panel('API workflows',graph())}else if(current==='Live Traffic'){let filtered=traffic.filter(t=>!trafficSelection||t.id===trafficSelection);let recent=filtered.slice(0,40).reverse();let count=recent.length;h=head('Live traffic','')+controls()+trafficPicker()+trafficAttention()+`<div class="cards">${metric('Recent checks',count,'Latest 40 requests')}${metric('Successful',recent.filter(t=>!httpFailed(t.code)).length,'HTTP 2xx','green')}${metric('Failed',recent.filter(t=>httpFailed(t.code)).length,'HTTP errors','red')}${metric('Average response',count?Math.round(recent.reduce((s,t)=>s+t.ms,0)/count)+' ms':'—','Latest checks')}</div>`+panel('Request timeline · latest checks',requestTimeline(recent))+panel('Latest requests',liveTable(filtered.slice(0,25))) }else if(current==='API Testing'){h=head('API testing & AI diagnostics','Test individual APIs or linked workflows, then investigate the results.')+panel('Request builder',`<div class="toolbar"><select id="testApi">${data.map(r=>`<option value="${r.uid}" ${r.uid===chosen?'selected':''}>${esc(r[0])}</option>`).join('')}</select>${btn('Test API','runTest(false)',true)}${btn('Run linked workflow','runTest(true)')}</div>`)+`<div class="equalgrid">${panel('Test results',testResult?`<div class="code">${testResult.map(t=>`${esc(t.name)} · ${t.code==='SKIP'?'SKIPPED':`HTTP ${t.code} · ${t.ms} ms`}<br>${t.code==='SKIP'?'':esc(JSON.stringify({valid:t.valid}))}`).join('<br><br>')}</div>`:'No test executed.')}${panel('AI diagnostics',`<div id="diagnosis">Run a test to generate evidence-based demo analysis.</div><p>${btn('Analyze result','testAnalysis()',true)}</p><p class="muted">Scripted diagnostic prototype; no AI model connected.</p>`)}</div>`+panel('Workflow map',graph())+note('Only Always, valid == true and valid == false conditions are evaluated in this prototype. Other conditions are skipped. Data mapping is visual only.')}else if(current==='Logs'){h=head('Logs','',btn('Clear logs',"if(confirm('Clear logs?')){logs=[];saveWorkspace();render()}") )+controls()+panel('Activity log',`${logFilters()}<div id="logRows" class="scrolltable">${logTable(filteredLogs())}</div>`)}else{return oldRender()}$('content').innerHTML=h;updateClock()};
 function logTable(rows){return `<table><tr><th>Time</th><th>Level</th><th>API</th><th>Message</th></tr>${rows.map(l=>`<tr><td>${l.time}</td><td><span class="${l.type==='ERROR'?'red':'green'}">${l.type}</span></td><td>${esc(l.name)}</td><td>${esc(l.msg)}</td></tr>`).join('')}</table>`}function filterLogs(){$('logRows').innerHTML=logTable(logs.filter(l=>$('logFilter').value==='All events'||l.type===$('logFilter').value))}
 
 // v0.3: request workspace and separate relationship editor
@@ -356,4 +425,5 @@ liveTable=function(rows){return `<div class="scrolltable"><table><thead><tr><th>
 
 setInterval(()=>{if(['Overview','Live Traffic','Logs'].includes(current)&&$('drawer').classList.contains('hide')&& !['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))render()},10000);
 
-$('apiMapModal').addEventListener('click',e=>{if(e.target===$('apiMapModal')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});go('Overview');scan();setInterval(()=>{if(auto&&data.some(r=>canMonitor(r)&&Date.now()-(due.get(r.uid)||0)>=Number(r.config?.interval||10)*1000))scan(false);updateClock()},1000);</script></body></html>
+$('apiMapModal').addEventListener('click',e=>{if(e.target===$('apiMapModal')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});restoreWorkspace();go('Overview');if(auto)scan();setInterval(()=>{if(auto&&data.some(r=>canMonitor(r)&&Date.now()-(due.get(r.uid)||0)>=Number(r.config?.interval||10)*1000))scan(false);updateClock()},1000);</script></body></html>
+س
