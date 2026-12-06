@@ -426,4 +426,3 @@ liveTable=function(rows){return `<div class="scrolltable"><table><thead><tr><th>
 setInterval(()=>{if(['Overview','Live Traffic','Logs'].includes(current)&&$('drawer').classList.contains('hide')&& !['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))render()},10000);
 
 $('apiMapModal').addEventListener('click',e=>{if(e.target===$('apiMapModal')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});restoreWorkspace();go('Overview');if(auto)scan();setInterval(()=>{if(auto&&data.some(r=>canMonitor(r)&&Date.now()-(due.get(r.uid)||0)>=Number(r.config?.interval||10)*1000))scan(false);updateClock()},1000);</script></body></html>
-س
