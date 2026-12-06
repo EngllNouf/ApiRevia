@@ -51,10 +51,6 @@ h2{font-size:clamp(26px,3.6vw,34px);line-height:1.35;margin:0 0 14px;max-width:7
 .tl li{display:flex;gap:22px;padding:0 0 34px;position:relative}
 .dot{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ink);border:1px solid var(--g);display:grid;place-items:center;font:500 13px "IBM Plex Mono",monospace;color:var(--g);z-index:1;box-shadow:0 0 0 6px var(--bg)}
 .tl h3{margin:6px 0 4px;font-size:18px}.tl p{margin:0;color:var(--mu);font-size:15px}
-.dep{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:44px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.dep div{padding:32px 28px;background:rgba(84,26,26,.45)}
-.dep div+div{border-inline-start:1px solid var(--line)}
-.dep h3{margin:0 0 8px;font-size:18px;color:var(--g)}.dep p{margin:0;color:var(--mu);font-size:15px}
 .final{margin:110px 0 0;text-align:center;padding:80px 24px;border:1px solid var(--line);border-radius:20px;background:#8b3a3e4a}
 .final h2{margin-inline:auto}.final .lead{margin:0 auto 28px}
 footer{padding:44px 0 56px;color:var(--mu);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
@@ -187,40 +183,283 @@ footer{padding:44px 0 56px;color:var(--mu);font-size:13px;display:flex;justify-c
 @media(max-width:900px){.ft{grid-template-columns:1fr;gap:28px}.ft-stage{min-height:420px;padding:28px 14px}}
 @media(prefers-reduced-motion:reduce){.kvr,.code div,.opts i,.nd,.al,.lg div,.pp,.toast,.msg,.qa{opacity:1!important}.tb i{transform:none!important}.ln{stroke-dashoffset:0!important}.typed{width:30ch!important}.fl .trk i{width:var(--w)!important}.trk i{width:60%!important}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
-.final {
-  text-align: left;
+
+
+/* =========================
+   Deployment - Security Cards
+========================= */
+
+#deploy {
+  position: relative;
 }
 
-.final-content {
+#deploy .dep {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 42px;
+  border: 0;
+  overflow: visible;
+}
+
+.dep-card {
+  position: relative;
+  min-height: 220px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: linear-gradient(
+    145deg,
+    rgba(84,26,26,.72),
+    rgba(58,18,18,.38)
+  );
+  overflow: hidden;
+  transition: transform .35s ease, border-color .35s ease,
+              background .35s ease;
+}
+
+.dep-card::after {
+  content: "";
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  right: -75px;
+  bottom: -90px;
+  border: 1px solid rgba(220,195,170,.2);
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px rgba(220,195,170,.025),
+              0 0 0 38px rgba(220,195,170,.02);
+  transition: transform .5s ease;
+}
+
+
+.dep-card:hover::after {
+  transform: scale(1.2);
+}
+
+.dep-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 30px;
+}
+
+.dep-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(220,195,170,.3);
+  border-radius: 12px;
+  background: rgba(220,195,170,.09);
+  color: var(--g);
+}
+
+.dep-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dep-number {
+  font: 12px "IBM Plex Mono", monospace;
+  color: rgba(220,195,170,.55);
+}
+
+.dep-card h3 {
+  margin: 0 0 10px;
+  color: var(--gl);
+  font-size: 19px;
+}
+
+.dep-card p {
+  margin: 0;
+  max-width: 310px;
+  color: var(--mu);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.dep-card .dep-line {
+  display: block;
+  width: 36px;
+  height: 2px;
+  margin-top: 24px;
+  background: var(--g);
+  transition: width .35s ease;
+}
+
+.dep-card:hover .dep-line {
+  width: 70px;
+}
+
+/* Card reveal */
+.dep.rv.in .dep-card {
+  animation: depReveal .7s ease both;
+}
+
+.dep.rv.in .dep-card:nth-child(1) {
+  animation-delay: .1s;
+}
+
+.dep.rv.in .dep-card:nth-child(2) {
+  animation-delay: .22s;
+}
+
+.dep.rv.in .dep-card:nth-child(3) {
+  animation-delay: .34s;
+}
+
+@keyframes depReveal {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================
+   Request a Demo CTA
+========================= */
+
+#cta {
+  padding-top: 100px !important;
+}
+
+#cta .final {
+  position: relative;
+  margin: 0;
+  padding: 64px 58px;
+  text-align: left;
+  border: 1px solid rgba(220,195,170,.35);
+  border-radius: 20px;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse 55% 130% at 100% 50%,
+      rgba(220,195,170,.19),
+      transparent 70%
+    ),
+    linear-gradient(
+      120deg,
+      rgba(84,26,26,.95),
+      rgba(58,18,18,.95)
+    );
+}
+
+#cta .final::before {
+  content: "";
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  right: -140px;
+  top: -180px;
+  border: 1px solid rgba(220,195,170,.2);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 35px rgba(220,195,170,.035),
+    0 0 0 70px rgba(220,195,170,.025);
+  pointer-events: none;
+  animation: ctaOrbit 22s linear infinite;
+}
+
+@keyframes ctaOrbit {
+  to { transform: rotate(360deg); }
+}
+
+#cta .final-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 30px;
+  gap: 40px;
+  max-width: 1100px;
+  margin: auto;
 }
 
-.final-text {
+#cta .final-text {
+  max-width: 720px;
   text-align: left;
 }
 
-.final h2 {
-  margin: 0 0 10px;
+#cta .final h2 {
+  margin: 0 0 12px;
+  max-width: 680px;
 }
 
-.final .lead {
+#cta .final .lead {
   margin: 0;
+  max-width: 600px;
+  color: rgba(241,226,209,.78);
 }
 
-.final-content .btn {
-    flex-shrink: 0;
-    margin-right: 50px;
+#cta .final-content .btn {
+  flex-shrink: 0;
+  min-width: 170px;
+  justify-content: center;
+  margin: 0;
+  box-shadow: 0 8px 25px rgba(0,0,0,.18);
+}
+
+#cta .final-content .btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(0,0,0,.3);
+}
+
+/* Responsive */
+@media(max-width:900px) {
+  #deploy .dep {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 @media(max-width:700px) {
-  .final-content {
+  #deploy .dep {
+    grid-template-columns: 1fr;
+  }
+
+  .dep-card {
+    min-height: auto;
+  }
+
+  #cta .final {
+    padding: 42px 26px;
+  }
+
+  #cta .final-content {
     flex-direction: column;
     align-items: flex-start;
+    gap: 26px;
+  }
+
+  #cta .final-content .btn {
+    margin: 0;
+  }
+
+  #cta .final h2 {
+    font-size: clamp(25px, 7vw, 32px);
   }
 }
+
+@media(prefers-reduced-motion:reduce) {
+  #cta .final::before {
+    animation: none;
+  }
+
+  .dep.rv.in .dep-card {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -282,28 +521,62 @@ footer{padding:44px 0 56px;color:var(--mu);font-size:13px;display:flex;justify-c
 
 
 <section id="deploy">
-<h2 class="rv">Built for Secure and Reliable API Monitoring</h2>
-<div class="dep rv">
-<div><h3>Safe API Monitoring</h3><p>Run automated health checks without triggering unwanted changes to your data.</p></div>
-<div><h3>Secure Credential Handling</h3><p>Keep API credentials separate from saved configurations while using them securely for authenticated requests.</p></div>
-<div><h3>Your Data, Your Control</h3><p>Keep your API configurations, monitoring history, and logs stored locally in your browser.</p></div>
-</div>
+  <h2 class="rv">Built for Secure and Reliable API Monitoring</h2>
+
+  <div class="dep rv">
+
+    <!-- Card 1 -->
+    <div class="dep-card">
+    
+      <h3>Safe API Monitoring</h3>
+      <p>Run automated health checks using GET and HEAD requests, while keeping data-changing requests under your control.</p>
+
+      <span class="dep-line"></span>
+    </div>
+
+    <!-- Card 2 -->
+    <div class="dep-card">
+
+      <h3>Secure Credential Handling</h3>
+      <p>Use authentication credentials when sending requests without including tokens, passwords, or API keys in saved API configurations.</p>
+
+      <span class="dep-line"></span>
+    </div>
+
+    <!-- Card 3 -->
+    <div class="dep-card">
+
+      <h3>Your Data, Your Control</h3>
+      <p>Keep your API configurations, monitoring history, and logs stored locally in your browser.</p>
+
+      <span class="dep-line"></span>
+    </div>
+
+  </div>
 </section>
 
-<section id="cta" style="padding-top:90px">
+
+<section id="cta">
   <div class="final rv">
     <div class="final-content">
+
       <div class="final-text">
+
         <h2>Ready to Get a Clearer View of Your APIs?</h2>
+
         <p class="lead">
           Explore how APIREVIA can help you configure, monitor and manage your API integrations.
         </p>
       </div>
 
-      <a class="btn p" href="./index.html#login">Request a Demo</a>
+      <a class="btn p" href="./index.html#login">
+        Request a Demo
+      </a>
+
     </div>
   </div>
 </section>
+
 <footer><span style="font-family:'IBM Plex Mono',monospace">© APIREVIA</span><span></span></footer>
 </div>
 </main>
