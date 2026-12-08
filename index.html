@@ -323,7 +323,7 @@ function startFeatureAnimation(){
  featureStarted=true;
  ftShow(0);
  if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-  ftt=setInterval(function(){ftShow((ftc+1)%fti.length)},4000);
+  ftt=setInterval(function(){ftShow((ftc+1)%fti.length)},5000);
  }else{ftl.classList.remove("auto")}
 }
 var featureObserver=new IntersectionObserver(function(es){
